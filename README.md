@@ -8,10 +8,6 @@
 
 CAGES learns a local search direction from expensive target evaluations and cheaper approximations. At each probe it chooses a point and an information source to maximize the expected reduction in entropy of the **target gradient per unit cost**. It then takes a projected step along the posterior mean gradient and evaluates the target.
 
-<img src="figure/Rosenbrock_parity_new.png" width="390" alt="Predicted versus true negative Rosenbrock values for the mixed GP">
-
-*An example from the original repository shows mixed-GP predictions against true values on 12D Rosenbrock. The dashed line indicates perfect agreement.*
-
 ## Installation
 
 Use Python 3.12 from the repository root. [requirements.txt](requirements.txt) pins the tested environment, including PyTorch 2.10, BoTorch 0.17, GPyTorch 1.15.2 and Gymnasium 1.2.3. Runs use double precision on CPU.
@@ -72,16 +68,16 @@ CartPole sets `tau` on each local environment instance. Gymnasium needs no edits
 python -m cages.run --benchmark cartpole --model MultiTaskGP --seed 10 --budget 145 --tau 0.025 --out outputs/custom
 ```
 
-### Reproduce the paper setup
+### Run the ten-seed comparison
 
-[configs/paper.args](configs/paper.args) uses the LVGP prior and outer-loop hyperparameter fitting of Algorithm 1. It runs both Section IV problems with all four baselines and ten paired seeds. MFBO uses 128 fantasies and can take substantial CPU time. For a short pilot, append `--seed 10 --smoke` to both commands.
+[configs/paper.args](configs/paper.args) runs CAGES with LVGP and all four baselines on Rosenbrock and CartPole using ten paired seeds. CAGES refits the GP after every probe. MFBO uses 128 fantasies and can take substantial CPU time. For a short pilot, append `--seed 10 --smoke` to both commands.
 
 ```sh
 python -m cages.run @configs/paper.args --out outputs/paper --workers 3
 python -m cages.analyze @configs/paper.args --out outputs/paper --export
 ```
 
-This reproduces the benchmark definitions and algorithm settings where specified. Exact published curves are not guaranteed. The [protocol](docs/methods.md) specifies the seed list, fixed initial allocations, raw CartPole states and budget handling. The plots use the best paid target observation for every method, with 95% t intervals. The paper shows one standard error and evaluates MFBO recommendations along the trajectory. Per-probe refitting and the three other CAGES models are additional experiments.
+The plots show the best observed target value at each cumulative cost, averaged across completed seeds with pointwise 95% t intervals. See the [protocol](docs/methods.md) for initialization, evaluation costs and model settings.
 
 ### Checkpoints and plots
 

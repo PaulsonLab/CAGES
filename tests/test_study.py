@@ -68,7 +68,8 @@ def test_schedule(tmp_path, monkeypatch):
     monkeypatch.setattr("sys.argv", ["run", "@configs/paper.args"])
     _, jobs = arguments()
     assert len(jobs) == 100
-    assert {job.get("refit") for job in jobs if job["config"] == "LVGP"} == {"outer"}
+    assert {job["refit"] for job in jobs if job["config"] == "LVGP"} == {"probe"}
+    assert arguments(analysis=True)[1] == jobs
     monkeypatch.setattr("sys.argv", ["run", "@configs/paper.args", "--seed", "3", "3", "9"])
     assert len(arguments()[1]) == 20
 

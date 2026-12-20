@@ -2,7 +2,7 @@
 
 ## CAGES models
 
-[Algorithm 1](https://arxiv.org/pdf/2405.07760v2) fits the LVGP hyperparameters once per outer step and conditions the gradient on each new probe. Use `--model LVGP --refit outer` for this schedule. The default `--refit probe` fits from scratch on the full dataset before each round and after each probe, including the last one before the move. Each fit recomputes the output standardizer.
+By default, CAGES fits the GP on all observations at the start of each round and refits it after every probe (`--refit probe`). Each fit updates the output standardizer and GP hyperparameters. The gradient step uses the fit that includes the final probe.
 
 The public factory is [make_model](../cages/models.py). Supply double precision rows of normalized continuous features followed by an integer source (0 is target), and a column of scalar utilities. The initial design must represent all sources. [fit](../cages/models.py) uses BoTorch's exact marginal likelihood optimizer with a 75-iteration limit per CAGES fit. Standardize uses one pooled sample mean and standard deviation. A shared Gaussian likelihood learns variance above 1e-4 in standardized units. All models use spatial ARD RBF kernels. The two latent models fit the constant mean, scale, noise, spatial lengths and latent parameters jointly, without profiling out the mean or scale.
 

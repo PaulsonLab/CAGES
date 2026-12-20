@@ -1,6 +1,5 @@
-# Algorithm 1 and the two Section IV benchmarks
+# Ten paired seeds on both Section IV benchmarks
 --benchmark rosenbrock cartpole
 --method CAGES MFBO GIBO LogEI ARS
 --model LVGP
---refit outer
 --seed 10 40 50 80 90 140 170 210 220 280
