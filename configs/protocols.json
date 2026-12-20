@@ -1,0 +1,51 @@
+{
+  "equivalent": [
+    {
+      "methods": [
+        "ARS",
+        "GIBO",
+        "MFBO"
+      ],
+      "hashes": [
+        "a03550fc756338a089fd7237be2e950647d3d16e65505fb24e37a8f24fc131fd",
+        "4475917cef97ada7f2e3d30cf6d4895a5c810bba463f497677e2cb162f32abff",
+        "df8c74bc958e1c095fc811fd83088906c83bcaf632b22d595f7a5b9dbe086273",
+        "1c64d0a1e0975d883c92aa888bdf68cc6f6225023fe35d44a09b5ba00d41c449",
+        "dcbbd778cfeacbcc822e5cc141726a2d55dad8cf98aba0a37fffe667874369a1"
+      ]
+    },
+    {
+      "methods": [
+        "qLogNEI"
+      ],
+      "hashes": [
+        "4475917cef97ada7f2e3d30cf6d4895a5c810bba463f497677e2cb162f32abff",
+        "df8c74bc958e1c095fc811fd83088906c83bcaf632b22d595f7a5b9dbe086273",
+        "1c64d0a1e0975d883c92aa888bdf68cc6f6225023fe35d44a09b5ba00d41c449",
+        "dcbbd778cfeacbcc822e5cc141726a2d55dad8cf98aba0a37fffe667874369a1"
+      ]
+    },
+    {
+      "methods": [
+        "MixedSingleTaskGP",
+        "MultiTaskGP",
+        "LVGP",
+        "LMGP"
+      ],
+      "hashes": [
+        "df8c74bc958e1c095fc811fd83088906c83bcaf632b22d595f7a5b9dbe086273",
+        "1c64d0a1e0975d883c92aa888bdf68cc6f6225023fe35d44a09b5ba00d41c449",
+        "dcbbd778cfeacbcc822e5cc141726a2d55dad8cf98aba0a37fffe667874369a1"
+      ]
+    },
+    {
+      "methods": [
+        "qLogEI"
+      ],
+      "hashes": [
+        "1c64d0a1e0975d883c92aa888bdf68cc6f6225023fe35d44a09b5ba00d41c449",
+        "dcbbd778cfeacbcc822e5cc141726a2d55dad8cf98aba0a37fffe667874369a1"
+      ]
+    }
+  ]
+}

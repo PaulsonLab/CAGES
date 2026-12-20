@@ -1,75 +1,120 @@
 # CAGES
-This repo contains the code that can reproduce experimental results in [Cost-Aware Gradient Entropy Search for Efficient Local
-Multi-Fidelity Bayesian Optimization](https://arxiv.org/abs/2405.07760). The paper has been accepted to the 63rd IEEE Conference on Decision and Control (CDC)
 
-# Codes for the repo
-[cartpole](https://github.com/PaulsonLab/CAGES/blob/1c9525c7246ac3c7511f79fa02d784f689c59aed/cartpole.py) : Please replace the original cartpole.py file inside the gymnasium package (~/gymnasium/envs/classic_control/cartpole.py) with this file to enable the changes of step time (tau).\
-[src\environment_api](https://github.com/PaulsonLab/CAGES/blob/48ca4862a56500a48b9537c3e8df5c0817c4a78e/src/environment_api.py): Interface for interactions with reinforcement learning environments of OpenAI Gym.\
-[RL_function_new](https://github.com/PaulsonLab/CAGES/blob/bbfa02101bb79ea3856949ae180d809493f021bd/RL_function_new.py): Function that takes policy parameters and qualatative variable as input and return the reward for the RL problem.\
-[test_function](https://github.com/PaulsonLab/CAGES/blob/96d4cb9009895b2f90c90823bb91f333cebe4880/test_function.py): Test problem studied in this paper, including multi-information sources Rosenbroc.
+**Cost-Aware Gradient Entropy Search for Efficient Local Multi-Fidelity Bayesian Optimization**
 
-# Usage
-We provide the code scripts for executing different BO algorithm including [Vanillo BO](https://botorch.org/), GIBO [[2]](https://proceedings.neurips.cc/paper_files/paper/2021/hash/ad0f7a25211abc3889cb0f420c85e671-Abstract.html), and CAGES. Augmented random search algorithm (ARS) [[3]](https://proceedings.neurips.cc/paper/2018/hash/7634ea65a4e6d9041cfd3f7de18e334a-Abstract.html) is also provided.
+[Wei-Ting Tang and Joel A. Paulson](https://arxiv.org/abs/2405.07760) · IEEE Conference on Decision and Control (CDC), 2024
 
-MixedSingleTask GP fitting
-------------------------------
-Run the following command to fit a [MixedSingleTask model](https://botorch.org/api/models.html#botorch.models.gp_regression_mixed.MixedSingleTaskGP) with specified test function and training/testing data. Example contains the multi-information sources (1 qualatative variable with 2 level) 12D Rosenbrock function trained with 160 data (80 for each information source).
-A parity plot will be generated. 
-```sh
-python Parity_MixedSingleTask_Rosenbrock.py
-```
+[Paper](https://doi.org/10.1109/CDC56724.2024.10886516) · [Open PDF](https://arxiv.org/pdf/2405.07760v2) · [Implementation details](docs/methods.md)
 
-User should get the following figure by executing the above command.
+CAGES learns a local search direction from expensive target evaluations and cheaper approximations. At each probe it chooses a point and an information source to maximize the expected reduction in entropy of the **target gradient per unit cost**. It then takes a projected step along the posterior mean gradient and evaluates the target.
 
-<img src='figure/Rosenbrock_parity_new.png' width='400'>
+<img src="figure/Rosenbrock_parity_new.png" width="390" alt="Predicted versus true negative Rosenbrock values for the mixed GP">
 
-Vanilla BO
-------------------------------
-Run the following command to execute vanilla BO with log expected imrpovement. User can specify which problem (Rosenbrock, or Cartpole) to be optimized in line 32-33.
+*An example from the original repository shows mixed-GP predictions against true values on 12D Rosenbrock. The dashed line indicates perfect agreement.*
 
-Two numpy files (EI_cost.np/EI_reward.np) will be saved in user's local directory including the accumulated cost and best found value per iteration.
-```sh
-python Vanilla_BO.py
-```
+## Installation
 
-GIBO and ARS
-------------------------------
-Run this following command to execute GIBO or ARS algorithm. User can specify which problem (Rosenbrock, or Cartpole) to be optimized in line 38-39 and specify GIBO or ARS in line 42.
-
-Two numpy files (GIBO_cost.np/GIBO_reward.np) will be saved in user's local directory including the accumulated cost and best found value per iteration.
-```sh
-cd GIBO
-python local_GIBO_exe.py
-```
-
-CAGES
-------------------------------
-Run the [CAGES notebook](https://github.com/PaulsonLab/CAGES/blob/4396e59adf03e73a65d818450006b9b7b4957aa4/CAGES.ipynb) to execute CAGES for the multi-information Rosenbrock test problem.
-Two numpy files (Rosenbrock_cost_CAGES.np/Rosenbrock_reward_CAGES.np) will be saved in user's local directory including the accumulated cost and best found value per iteration.
-
-Run the following command to execute CAGES for the multi-information Cartpole RL control problem.
-
-Two numpy files (cartpole_cost_CAGES.np/cartpole_reward_CAGES.np) will be saved in user's local directory including the accumulated cost and best found value per iteration.
+Use Python 3.12 from the repository root. [requirements.txt](requirements.txt) pins the tested environment, including PyTorch 2.10, BoTorch 0.17, GPyTorch 1.15.2 and Gymnasium 1.2.3. Runs use double precision on CPU.
 
 ```sh
-python CAGES_RL.py
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m pytest -q
 ```
 
-Run the [CAGES-LVGP](https://github.com/PaulsonLab/CAGES/blob/b0345b2c1ba098f3d618fb333706ceaf918e45b4/CAGES-LVGP/CAGES_Rosenbrock.py) to execute CAGES with Latent variable Gaussian process (LVGP) [[3]](https://www.tandfonline.com/doi/full/10.1080/00401706.2019.1638834) on the multi-information Rosenbrock test problem.
+In PowerShell, activate with `.\.venv\Scripts\Activate.ps1` in place of `source`.
 
-Plotting Results
-------------------------------
-Please run the following command to load saved numpy files and generate plots. User may need to modify the path to load the file.
+## Quick start
+
+Run one reduced CAGES iteration on Rosenbrock and plot the logged evaluations.
+
 ```sh
-cd Plotting
-python Plotting_new.py
+python -m cages.run --smoke
+python -m cages.analyze --smoke
 ```
-Here are example plots for the Rosenbrock and Cartpole problem that user can reproduce based on the np files under ~\Results:
 
-<img src='figure/Rosenbrock_regret.png' width='400'>
-<img src='figure/Cartpole_regret.png' width='400'>
+The defaults are `CAGES`, `MixedSingleTaskGP`, seed 10 and GP refitting after every probe. Smoke runs use the real initial design and simulators with less acquisition optimization. For a check of all 16 method–benchmark pairs, run
 
-# Reference
-[1] Müller, S., von Rohr, A., & Trimpe, S. (2021). Local policy search with Bayesian optimization. Advances in Neural Information Processing Systems, 34, 20708-20720.\
-[2] Mania, H., Guy, A., & Recht, B. (2018). Simple random search of static linear policies is competitive for reinforcement learning. Advances in neural information processing systems, 31.
-[3] Zhang, Y., Tao, S., Chen, W., & Apley, D. W. (2020). A latent variable approach to Gaussian process modeling with qualitative and quantitative factors. Technometrics, 62(3), 291-302.
+```sh
+python -m cages.run @configs/all.args --smoke --workers 3
+python -m cages.analyze @configs/all.args --smoke --export
+```
+
+## Experiments
+
+| `--method` | Surrogate or search rule |
+|---|---|
+| `CAGES` | Choose `--model MixedSingleTaskGP`, `MultiTaskGP`, `LVGP` or `LMGP` |
+| `MFBO` | Discrete multi-fidelity knowledge gradient with a terminal target recommendation |
+| `GIBO` | Local reduction in gradient covariance trace |
+| `LogEI` | Analytic log expected improvement on the target |
+| `ARS` | Augmented random search with mirrored perturbations |
+
+Additional target-only variants are `qLogEI` and `qLogNEI` (noisy improvement). Older checkpoints labeled `LogEI` that used noisy improvement are read with `--method qLogNEI`.
+
+| `--benchmark` | Domain | Costs, target first | Default budget | Initial cost for CAGES or MFBO / GIBO or LogEI / ARS |
+|---|---|---|---:|---|
+| `rosenbrock` | [0, 2]¹² | 10, 1 | 400 | 55 / 50 / 10 |
+| `cartpole` | [−1, 1]¹⁰ | 10, 2, 1 | 300 | 130 / 130 / 10 |
+
+Budgets include initialization and all evaluations. A method may leave a balance if it cannot afford another update. Use space-separated lists for benchmarks, methods, CAGES models and seeds. Flags after an `@configs/…` file override its entries.
+
+```sh
+python -m cages.run --benchmark rosenbrock --model LVGP --seed 10 --budget 70
+python -m cages.run --benchmark cartpole --method ARS --seed 2 3 --budget 60 --out outputs/ars
+python -m cages.analyze --benchmark cartpole --method ARS --seed 2 3 --budget 60 --out outputs/ars
+```
+
+CartPole sets `tau` on each local environment instance. Gymnasium needs no edits. The three sources average 100, 40 and 10 resets at time steps of 0.02, 0.04 and 0.02 seconds. A custom `--tau` changes these to τ, 2τ and τ, with horizons rounded to ten simulated seconds. The nominal costs stay fixed.
+
+```sh
+python -m cages.run --benchmark cartpole --model MultiTaskGP --seed 10 --budget 145 --tau 0.025 --out outputs/custom
+```
+
+### Reproduce the paper setup
+
+[configs/paper.args](configs/paper.args) uses the LVGP prior and outer-loop hyperparameter fitting of Algorithm 1. It runs both Section IV problems with all four baselines and ten paired seeds. MFBO uses 128 fantasies and can take substantial CPU time. For a short pilot, append `--seed 10 --smoke` to both commands.
+
+```sh
+python -m cages.run @configs/paper.args --out outputs/paper --workers 3
+python -m cages.analyze @configs/paper.args --out outputs/paper --export
+```
+
+This reproduces the benchmark definitions and algorithm settings where specified. Exact published curves are not guaranteed. The [protocol](docs/methods.md) specifies the seed list, fixed initial allocations, raw CartPole states and budget handling. The plots use the best paid target observation for every method, with 95% t intervals. The paper shows one standard error and evaluates MFBO recommendations along the trajectory. Per-probe refitting and the three other CAGES models are additional experiments.
+
+### Checkpoints and plots
+
+Repeat an interrupted command to resume. Each attempt under `outputs/runs/` saves `config.json`, atomic `call-*.json` records, warnings and a completion or failure record. Replay reconstructs optimizer decisions and checks the saved inputs, source and cost before reusing evaluations. Completed jobs are skipped. Use `--restart` to retry an incomplete attempt from scratch and a separate `--out` for changed settings or dependencies.
+
+To continue the completed Rosenbrock example above, specify its original cap and the new total. Earlier batches and recommendations remain charged, so an extension can follow a different trajectory from a fresh run at the larger budget.
+
+```sh
+python -m cages.run --benchmark rosenbrock --model LVGP --seed 10 --extend-from 70 --budget 90
+python -m cages.analyze --benchmark rosenbrock --model LVGP --seed 10 --extend-from 70 --budget 90
+```
+
+Pass the same selection flags and output root to `cages.analyze`. Each analysis refreshes `analysis/report.md`, CSV summaries and convergence plots under that root. `--export` adds compressed JSON histories. Smoke outputs use `smoke/` and `smoke-analysis/`. Only completed seeds contribute to mean target loss (lower is better) or mean CartPole steps (higher is better).
+
+## Repository layout
+
+- [cages/](cages/) contains the GP models, gradient calculations, CAGES search, baselines, benchmarks, evaluation ledger, runner and analysis.
+- [configs/](configs/) contains experiment arguments and checkpoint compatibility metadata.
+- [tests/](tests/) covers posterior derivatives, acquisitions, simulators, cost accounting and recovery.
+
+## Acknowledgments
+
+Built on [BoTorch](https://botorch.org/) and [Gymnasium](https://gymnasium.farama.org/). The baselines adapt [BoTorch's MF-KG tutorial](https://botorch.org/docs/v0.17.0/tutorials/discrete_multi_fidelity_bo), [Müller et al.'s GIBO and ARS implementation](https://github.com/sarmueller/gibo) and [BO-Arena](https://github.com/bo-arena/bo-arena). See [implementation notes and licenses](docs/methods.md) for details and references for [LVGP](https://arxiv.org/abs/1806.07504) and [LMGP](https://arxiv.org/abs/2102.03935).
+
+## Citation
+
+```bibtex
+@inproceedings{tang2024cages,
+  author    = {Wei-Ting Tang and Joel A. Paulson},
+  title     = {{CAGES}: Cost-Aware Gradient Entropy Search for Efficient Local Multi-Fidelity Bayesian Optimization},
+  booktitle = {2024 IEEE 63rd Conference on Decision and Control (CDC)},
+  pages     = {1547--1552},
+  year      = {2024},
+  doi       = {10.1109/CDC56724.2024.10886516}
+}
+```

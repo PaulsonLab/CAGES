@@ -1,0 +1,3 @@
+--benchmark rosenbrock cartpole
+--method CAGES MFBO GIBO LogEI ARS
+--model MixedSingleTaskGP MultiTaskGP LVGP LMGP

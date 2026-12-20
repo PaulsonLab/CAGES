@@ -1,0 +1,34 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+study/
+smoke/
+*.log
+pytest-cache-files-*/
+
+# Private experiments and archived analyses
+/sa_study/
+/sa-mfbo*/
+/sa_mfbo*/
+/configs/sa-*
+/docs/sa-*
+/docs/results/
+/docs/cartpole*
+/docs/qlogei.md
+/docs/audit.md
+/diagnostics/
+/data/
+/figure/*.png
+!/figure/Rosenbrock_parity_new.png
+
+# Run trees under default and custom output roots
+runs/
+analysis/
+smoke-analysis/
+Results/
+*.npy
+*.npz
+*.pt
+*.pth
+*.ckpt
