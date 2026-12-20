@@ -1,12 +1,10 @@
 # CAGES
 
-**Cost-Aware Gradient Entropy Search for Efficient Local Multi-Fidelity Bayesian Optimization**
+**[Cost-Aware Gradient Entropy Search for Efficient Local Multi-Fidelity Bayesian Optimization](https://arxiv.org/abs/2405.07760)**
 
-[Wei-Ting Tang and Joel A. Paulson](https://arxiv.org/abs/2405.07760) · IEEE Conference on Decision and Control (CDC), 2024
+Wei-Ting Tang and Joel A. Paulson · IEEE Conference on Decision and Control (CDC), 2024
 
-[Paper](https://doi.org/10.1109/CDC56724.2024.10886516) · [Open PDF](https://arxiv.org/pdf/2405.07760v2) · [Implementation details](docs/methods.md)
-
-CAGES learns a local search direction from expensive target evaluations and cheaper approximations. At each probe it chooses a point and an information source to maximize the expected reduction in entropy of the **target gradient per unit cost**. It then takes a projected step along the posterior mean gradient and evaluates the target.
+When a black-box objective is expensive to evaluate, estimating a single search direction can consume much of the optimization budget. Cheaper approximations can help, but some reveal more about the local gradient than others. **Cost-Aware Gradient Entropy Search (CAGES)** uses a Gaussian process to learn how these approximations relate to the target objective. It chooses where to sample and which source to query by maximizing the expected information gain about the target gradient per unit cost. CAGES then takes a step along the estimated gradient and evaluates the target at the new point.
 
 ## Installation
 
