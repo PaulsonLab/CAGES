@@ -2,6 +2,7 @@
 import argparse
 from functools import lru_cache
 from concurrent.futures import ProcessPoolExecutor, as_completed
+import multiprocessing
 from contextlib import redirect_stderr
 from datetime import datetime, timezone
 import hashlib
@@ -18,12 +19,15 @@ import traceback
 
 for key in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
     os.environ[key] = "1"
+# Deterministic cuBLAS needs a fixed workspace, set before CUDA starts.
+os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
 
 import numpy as np
 import torch
 from .benchmarks import PROBLEMS, initial_design, initialize, problem_for
 from .baselines import BASELINES, IMPROVEMENT, LOGEI_OPTIMIZER, logei
 from .ledger import Ledger
+from .models import DEVICES, resolve_device
 from .search import search, MODELS
 
 SEEDS = {1: (10, 40, 50, 80, 90, 140, 170, 210, 220, 280), 2: tuple(range(20))}
@@ -171,28 +175,36 @@ def checkpoint(root, cfg, previous, meta, restart):
 def check_environment(old, meta):
     if protocol(old) != protocol(meta) or any(old[k] != meta[k] for k in ("versions", "python")):
         raise RuntimeError("Replay environment changed. Restore it or start a fresh run.")
+    # Earlier checkpoints ran on the CPU. GPU arithmetic would not replay them exactly.
+    device = old.get("device", "cpu")
+    if device != meta["device"]:
+        raise RuntimeError(f"Checkpoint ran on {device}. Pass --device {device} or --restart.")
 
 
-def optimize(cfg, book):
+def optimize(cfg, book, device="cpu"):
+    """Run one job. "auto" uses a CUDA GPU when available and the CPU otherwise."""
+    device = resolve_device(device)
     seed = cfg["seed"]
     random.seed(seed)
     np.random.seed(seed)
     torch.manual_seed(seed)
-    torch.use_deterministic_algorithms(True)
+    # Some CUDA kernels have no deterministic variant. Log those instead of failing.
+    torch.use_deterministic_algorithms(True, warn_only=device.type == "cuda")
     method = cfg["config"]
     smoke = cfg["smoke"]
     x = initialize(book, "CAGES" if method in MODELS else method, seed)
+    x = x.to(device, torch.double)
     if method in MODELS:
-        search(book, method, smoke, cfg["refit"])
+        search(book, method, smoke, cfg["refit"], device)
     elif method in IMPROVEMENT:
-        logei(book, smoke, method)
+        logei(book, smoke, method, device)
     elif method in ("GIBO", "ARS"):
         BASELINES[method](book, x, smoke)
     else:
-        BASELINES[method](book, smoke)
+        BASELINES[method](book, smoke, device)
 
 
-def execute(root, cfg, source, restart=False):
+def execute(root, cfg, source, restart=False, device="cpu"):
     folder = location(root, cfg)
     previous = attempts(folder)
     if complete(root, cfg):
@@ -202,7 +214,8 @@ def execute(root, cfg, source, restart=False):
     started = time.perf_counter()
     # Spawned workers can import a newer checkout than a long-running launcher.
     meta = dict(**cfg, **provenance(), launcher_revision=source["revision"], restart=restart,
-                started=datetime.now(timezone.utc).isoformat(), pid=os.getpid())
+                started=datetime.now(timezone.utc).isoformat(), pid=os.getpid(),
+                device=str(resolve_device(device)))
     if cfg["config"] in IMPROVEMENT:
         meta.update(acquisition=IMPROVEMENT[cfg["config"]].__name__, optimizer=LOGEI_OPTIMIZER)
     try:
@@ -218,7 +231,7 @@ def execute(root, cfg, source, restart=False):
         for row in replay:
             save(attempt / f'call-{row["call"]:06d}.json', row)
         with (attempt / "warnings.log").open("w") as log, redirect_stderr(log):
-            optimize(cfg, book)
+            optimize(cfg, book, device)
         if len(book.rows) < len(replay):
             raise RuntimeError("Replay terminated early")
         elapsed = time.perf_counter() - started
@@ -262,6 +275,9 @@ def arguments(analysis=False):
         parser.add_argument("--export", action="store_true", help="Also export histories.jsonl.gz")
     else:
         parser.add_argument("--workers", type=int, default=1)
+        # The small GPs here ran faster on one CPU thread than on an A100.
+        parser.add_argument("--device", choices=DEVICES, default="cpu",
+                            help="cpu (default), cuda, or auto to use a CUDA GPU when available")
         parser.add_argument("--restart", action="store_true", help="Ignore incomplete attempts")
     args = parser.parse_args()
     if args.models and "CAGES" not in args.methods:
@@ -270,6 +286,8 @@ def arguments(analysis=False):
         parser.error("--tau requires CartPole")
     if any(not 0 <= seed < 2**32 - 30 for seed in args.seeds):
         parser.error("Seeds must be between 0 and 4294967265")
+    if getattr(args, "device", None) == "cuda" and not torch.cuda.is_available():
+        parser.error("--device cuda needs a CUDA GPU")
     if getattr(args, "workers", 1) < 1:
         parser.error("--workers must be positive")
     if args.extend_from is not None and (args.smoke or args.extend_from < 1):
@@ -306,12 +324,15 @@ def main():
     failed = 0
     if args.workers == 1:
         for cfg in pending:
-            status = execute(args.out, cfg, source, args.restart)
+            status = execute(args.out, cfg, source, args.restart, args.device)
             print(location(args.out, cfg), status, flush=True)
             failed += status.startswith("failed")
     elif pending:
-        with ProcessPoolExecutor(max_workers=min(args.workers, len(pending))) as pool:
-            futures = {pool.submit(execute, args.out, c, source, args.restart): c for c in pending}
+        # CUDA cannot be used in forked workers.
+        with ProcessPoolExecutor(max_workers=min(args.workers, len(pending)),
+                                 mp_context=multiprocessing.get_context("spawn")) as pool:
+            futures = {pool.submit(execute, args.out, c, source, args.restart, args.device): c
+                       for c in pending}
             for f in as_completed(futures):
                 status = f.result()
                 print(location(args.out, futures[f]), status, flush=True)

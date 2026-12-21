@@ -27,7 +27,8 @@ def ars(book, center, smoke):
     price = book.problem.costs[0]
     for _ in book.rounds(3 * price):
         n = min(2 if smoke else 8, (book.remaining // price - 1) // 2)
-        directions = torch.randn(n, len(center), dtype=center.dtype)
+        # Draw on the CPU so a seed gives the same perturbations on every device.
+        directions = torch.randn(n, len(center), dtype=center.dtype).to(center)
         rewards = center.new_tensor([
             [book.evaluate((center + s*.02*v).clamp(0, 1), 0, "perturbation")
              for v in directions] for s in (1, -1)])
@@ -45,15 +46,15 @@ def gibo(book, center, smoke):
     price = book.problem.costs[0]
     spatial = RBFKernel(ard_num_dims=len(center), lengthscale_constraint=Interval(.01, .3))
     kernel = ScaleKernel(spatial, outputscale_constraint=GreaterThan(.001),
-                         outputscale_prior=NormalPrior(2., 1.)).double()
+                         outputscale_prior=NormalPrior(2., 1.)).to(center)
     kernel.outputscale = 2.
-    likelihood = GaussianLikelihood().double()
+    likelihood = GaussianLikelihood().to(center)
     likelihood.noise = .5
     likelihood.requires_grad_(False)
     prior_mean = None
     iteration = 0
     for _ in book.rounds(2 * price):
-        X, y = data(book)
+        X, y = data(book, center.device)
         X, y = X[-20:, :-1], y[-20:]
         # The upstream RL prior assumes rewards divided by 500.
         offset, scale = (y.mean(), y.std().clamp_min(1e-8)) if book.problem.name == "rosenbrock" else (0, 1)
@@ -67,7 +68,7 @@ def gibo(book, center, smoke):
         gp.eval().requires_grad_(False)
 
         def posterior():
-            inputs, targets = data(book)
+            inputs, targets = data(book, center.device)
             return GradientInformation(gp, center, inputs[-20:, :-1],
                                        (targets[-20:]-offset)/scale, (price,), trace=True)
 
@@ -85,8 +86,8 @@ def gibo(book, center, smoke):
             break
 
 
-def unit_bounds(d):
-    return torch.tensor([[0.] * d, [1.] * d], dtype=torch.double)
+def unit_bounds(d, device=None):
+    return torch.tensor([[0.] * d, [1.] * d], dtype=torch.double, device=device)
 
 
 def fitted(gp, smoke):
@@ -103,32 +104,32 @@ IMPROVEMENT = {
 }
 
 
-def logei(book, smoke, method="LogEI"):
+def logei(book, smoke, method="LogEI", device=None):
     for _ in book.rounds(book.problem.costs[0]):
-        X, y = data(book)
+        X, y = data(book, device)
         X = X[:, :-1]
         gp = fitted(SingleTaskGP(X, y), smoke)
         # Both benchmarks maximize utility. SingleTaskGP returns a posterior in
         # the original utility units, including when loss has been negated.
         kwargs = {"X_baseline": X} if method == "qLogNEI" else {"best_f": y.max()}
         acq = IMPROVEMENT[method](model=gp, **kwargs)
-        x, _ = optimize_acqf(acq, bounds=unit_bounds(X.size(1)), **LOGEI_OPTIMIZER)
+        x, _ = optimize_acqf(acq, bounds=unit_bounds(X.size(1), X.device), **LOGEI_OPTIMIZER)
         book.evaluate(x, 0, "query")
         if smoke:
             break
 
 
-def mfbo(book, smoke):
+def mfbo(book, smoke, device=None):
     p = book.problem
     levels = [1., .5] if len(p.costs) == 2 else [1., .75, .5]
-    f = torch.tensor(levels, dtype=torch.double)
+    f = torch.tensor(levels, dtype=torch.double, device=device)
     costs = f.new_tensor(p.costs)
     utility = InverseCostWeightedUtility(cost_model=GenericDeterministicModel(
         lambda x: costs[(x[..., -1:] - f).abs().argmin(-1)].unsqueeze(-1)))
-    bounds = unit_bounds(p.d + 1)
+    bounds = unit_bounds(p.d + 1, device)
 
     def model():
-        x, y = data(book)
+        x, y = data(book, device)
         x[:, -1] = f[x[:, -1].long()]
         return fitted(SingleTaskMultiFidelityGP(x, y, data_fidelities=[p.d]), smoke)
 

@@ -56,7 +56,7 @@ def test_logei_uses_cages_optimizer(monkeypatch):
         assert isinstance(acq, baselines.LogExpectedImprovement)
         assert acq.best_f.item() == book.best
         bounds = kwargs.pop("bounds")
-        assert bounds.equal(baselines.unit_bounds(12))
+        assert bounds.cpu().equal(baselines.unit_bounds(12))
         assert kwargs == {"q": 1, "num_restarts": 5, "raw_samples": 20}
         return bounds[:1], None
 
@@ -83,7 +83,7 @@ def test_qlogei_observed_threshold_and_settings(monkeypatch):
         assert type(acq) is qLogExpectedImprovement
         assert acq.best_f.item() == reference.best == max(r["value"] for r in book.rows)
         assert acq.best_f.dtype == torch.double and acq.best_f.item() < 0
-        assert kwargs.pop("bounds").equal(baselines.unit_bounds(12))
+        assert kwargs.pop("bounds").cpu().equal(baselines.unit_bounds(12))
         assert kwargs == {"q": 1, "num_restarts": 5, "raw_samples": 20}
         return torch.zeros(1, 12, dtype=torch.double), None
 

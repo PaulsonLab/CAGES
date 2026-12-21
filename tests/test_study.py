@@ -178,3 +178,22 @@ def test_extend_short_batches(tmp_path, monkeypatch):
     assert read(folder/"config.json")["prior_budgets"] == [40, 90]
     with pytest.raises(ValueError, match="extend_from"):
         complete(tmp_path, dict(cfg, extend_from=40))
+
+
+def test_device_selection(monkeypatch):
+    from cages.models import resolve_device
+    assert resolve_device("cpu") == torch.device("cpu")
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
+    assert resolve_device() == torch.device("cpu")
+    with pytest.raises(RuntimeError, match="CUDA"):
+        resolve_device("cuda")
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
+    assert resolve_device() == torch.device("cuda")
+
+
+def test_resume_needs_same_device(tmp_path):
+    from cages.run import check_environment
+    meta = dict(config="ARS", code="x", versions={}, python="3", device="cuda")
+    with pytest.raises(RuntimeError, match="--device cpu"):
+        check_environment({k: v for k, v in meta.items() if k != "device"}, meta)
+    check_environment(meta, meta)

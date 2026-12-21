@@ -8,7 +8,7 @@ When a black-box objective is expensive to evaluate, estimating a single search 
 
 ## Installation
 
-Use Python 3.12 from the repository root. [requirements.txt](requirements.txt) pins the tested environment, including PyTorch 2.10, BoTorch 0.17, GPyTorch 1.15.2 and Gymnasium 1.2.3. Runs use double precision on CPU.
+Use Python 3.12 from the repository root. [requirements.txt](requirements.txt) pins the tested environment, including PyTorch 2.10, BoTorch 0.17, GPyTorch 1.15.2 and Gymnasium 1.2.3. Runs use double precision on the CPU by default. Pass `--device cuda` to run the models of all five methods on a CUDA GPU, or `--device auto` to use one when PyTorch detects it. At these problem sizes, one CPU thread was faster than an A100. GPU and CPU runs of the same seed differ slightly in floating-point arithmetic, so a checkpoint resumes only on the device that started it. Objectives are always evaluated on the CPU.
 
 ```sh
 python -m venv .venv

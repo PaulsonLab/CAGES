@@ -9,6 +9,17 @@ from gpytorch.likelihoods import GaussianLikelihood
 from gpytorch.mlls import ExactMarginalLogLikelihood
 
 MODELS = ("MixedSingleTaskGP", "MultiTaskGP", "LVGP", "LMGP")
+DEVICES = ("auto", "cuda", "cpu")
+
+
+def resolve_device(name="auto"):
+    """Name a device, or pass "auto" for the first CUDA GPU when one is available."""
+    if name == "auto":
+        name = "cuda" if torch.cuda.is_available() else "cpu"
+    device = torch.device(name)
+    if device.type == "cuda" and not torch.cuda.is_available():
+        raise RuntimeError("CUDA was requested but no CUDA GPU is available")
+    return device
 
 
 class SourceKernel(Kernel):
@@ -58,12 +69,12 @@ def make_model(x, y, name=MODELS[0]):
     kwargs = dict(outcome_transform=Standardize(m=1),
                   likelihood=GaussianLikelihood(noise_constraint=GreaterThan(1e-4)))
     if name == MODELS[0]:
-        return MixedSingleTaskGP(x, y, cat_dims=[-1], cont_kernel_factory=rbf, **kwargs)
+        return MixedSingleTaskGP(x, y, cat_dims=[-1], cont_kernel_factory=rbf, **kwargs).to(x)
     d = x.shape[-1] - 1
     base = ScaleKernel(rbf(ard_num_dims=d), active_dims=list(range(d)))
     if name == "MultiTaskGP":
-        return MultiTaskGP(x, y, task_feature=d, covar_module=base, **kwargs)
+        return MultiTaskGP(x, y, task_feature=d, covar_module=base, **kwargs).to(x)
     if name in ("LVGP", "LMGP") and len(levels) >= 2:
         kernel = base * SourceKernel(len(levels), mapped=name == "LMGP")
-        return SingleTaskGP(x, y, covar_module=kernel, **kwargs)
+        return SingleTaskGP(x, y, covar_module=kernel, **kwargs).to(x)
     raise ValueError(name)

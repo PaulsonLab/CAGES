@@ -29,7 +29,7 @@ class Ledger:
             self.budget = cap
 
     def evaluate(self, x, level, role):
-        x = x.detach().flatten()
+        x = x.detach().flatten().cpu()
         if not 0 <= level < len(self.problem.costs) or not ((0 <= x) & (x <= 1)).all():
             raise ValueError("Invalid input or source")
         price = self.problem.costs[level]
